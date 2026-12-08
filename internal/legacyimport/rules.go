@@ -77,10 +77,10 @@ func TypeName(kind string, typeMap map[string]string) string {
 }
 
 // IsSale reports whether a legacy order row is not a service: a counter sale (VENDA)
-// or a money entry (VALE, HAVER). Such rows are not imported.
+// or a money entry (VALE, HAVER, CREDITO). Such rows are not imported.
 func IsSale(kind string) bool {
 	switch normalize(kind) {
-	case "VENDA", "VALE", "HAVER":
+	case "VENDA", "VALE", "HAVER", "CREDITO", "CRÉDITO":
 		return true
 	}
 	return false

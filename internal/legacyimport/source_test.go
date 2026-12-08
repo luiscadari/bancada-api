@@ -23,8 +23,8 @@ func TestReadFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(orders) != 13 {
-		t.Fatalf("orders = %d, want 13", len(orders))
+	if len(orders) != 14 {
+		t.Fatalf("orders = %d, want 14", len(orders))
 	}
 	o := orders[1]
 	if o.Conter != "1002" || o.Kind != "impressora" || o.Serial != "sn-a" {

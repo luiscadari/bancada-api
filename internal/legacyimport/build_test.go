@@ -38,7 +38,8 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 	rep := r.Report
 	ints := map[string][2]int{
 		"CustomersRead":      {rep.CustomersRead, 6},
-		"OrdersRead":         {rep.OrdersRead, 13},
+		"OrdersRead":         {rep.OrdersRead, 14},
+		"NoKindSkipped":      {rep.NoKindSkipped, 1},
 		"SalesSkipped":       {rep.SalesSkipped, 1},
 		"OrphansSkipped":     {rep.OrphansSkipped, 3},
 		"InvalidDocuments":   {rep.InvalidDocuments, 1},
@@ -56,8 +57,8 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 			t.Errorf("%s = %d, want %d", name, v[0], v[1])
 		}
 	}
-	if rep.MaxSequence != 1008 {
-		t.Errorf("MaxSequence = %d, want 1008 (renumbered orders are outside the legacy range)", rep.MaxSequence)
+	if rep.MaxSequence != 1015 {
+		t.Errorf("MaxSequence = %d, want 1015 (renumbered orders are outside the legacy range)", rep.MaxSequence)
 	}
 	if len(rep.DuplicateNumbers) != 1 || rep.DuplicateNumbers[0] != (Renumbered{Original: 1003, Assigned: RenumberBase + 1}) {
 		t.Errorf("DuplicateNumbers = %+v", rep.DuplicateNumbers)
@@ -71,7 +72,7 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 			t.Errorf("ByStatus[%s] = %d, want %d (all: %v)", s, rep.ByStatus[s], n, rep.ByStatus)
 		}
 	}
-	if rep.UnmappedTypes["IMPRESSORA"] != 4 || rep.UnmappedTypes["MONITOR"] != 2 || rep.UnmappedTypes["NOBREAK"] != 0 || rep.UnmappedTypes["(vazio)"] != 1 {
+	if rep.UnmappedTypes["IMPRESSORA"] != 5 || rep.UnmappedTypes["MONITOR"] != 2 || rep.UnmappedTypes["NOBREAK"] != 0 || rep.UnmappedTypes["(vazio)"] != 0 {
 		t.Errorf("UnmappedTypes = %v", rep.UnmappedTypes)
 	}
 	for _, o := range r.Orders {
@@ -136,7 +137,7 @@ func TestBuildOpenVsAbandoned(t *testing.T) {
 	}
 	checks := map[int64]string{
 		1004: serviceorder.StatusAwaitingPickup, 1005: serviceorder.StatusReady, 1006: serviceorder.StatusReceived,
-		1007: serviceorder.StatusAbandoned, 1008: serviceorder.StatusAbandoned, 1003: serviceorder.StatusDelivered,
+		1007: serviceorder.StatusAbandoned, 1015: serviceorder.StatusAbandoned, 1003: serviceorder.StatusDelivered,
 	}
 	for seq, want := range checks {
 		if got := status[seq].Status; got != want {
@@ -159,8 +160,11 @@ func TestBuildOpenVsAbandoned(t *testing.T) {
 	if status[1001].EquipmentID != status[1002].EquipmentID {
 		t.Error("same customer and serial must share the equipment")
 	}
-	if o := status[1008]; o.ReportedDefect != "Não informado" {
+	if o := status[1002]; o.ReportedDefect != "Não informado" {
 		t.Errorf("empty defect = %q", o.ReportedDefect)
+	}
+	if _, ok := status[1008]; ok {
+		t.Error("order without Aparelho was imported")
 	}
 	for _, seq := range []int64{1010, 1011, 1012} {
 		if _, ok := status[seq]; ok {
@@ -187,7 +191,7 @@ func TestReportWriteFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	var back Report
-	if err := json.Unmarshal(raw, &back); err != nil || back.OrdersRead != 13 {
+	if err := json.Unmarshal(raw, &back); err != nil || back.OrdersRead != 14 {
 		t.Fatalf("report.json: %v %+v", err, back)
 	}
 }
@@ -242,10 +246,10 @@ func TestBuildCustomerIDDoesNotDependOnOrders(t *testing.T) {
 // Renumbered orders must stay put when the legacy system keeps issuing higher numbers.
 func TestBuildRenumbersOutsideLegacyRange(t *testing.T) {
 	b := buildWith(t, fixtureNow, func(o []LegacyOrder) []LegacyOrder {
-		return append(o, LegacyOrder{CustomerCode: "1", Conter: "1009", Kind: "IMPRESSORA", EntryDate: "11/28/26 00:00:00", Condition: "4"})
+		return append(o, LegacyOrder{CustomerCode: "1", Conter: "1016", Kind: "IMPRESSORA", EntryDate: "11/28/26 00:00:00", Condition: "4"})
 	})
-	if b.Report.MaxSequence != 1009 {
-		t.Fatalf("MaxSequence = %d, want 1009", b.Report.MaxSequence)
+	if b.Report.MaxSequence != 1016 {
+		t.Fatalf("MaxSequence = %d, want 1016", b.Report.MaxSequence)
 	}
 	if got := b.Report.DuplicateNumbers[0].Assigned; got != RenumberBase+1 {
 		t.Fatalf("renumbered order moved to %d", got)

@@ -121,6 +121,12 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 			rep.SalesSkipped++
 			continue
 		}
+		if normalize(o.Kind) == "" {
+			// Provisional (decision of 2026-12-08): without the kind of equipment the
+			// order is left out until the customer says how to treat these.
+			rep.NoKindSkipped++
+			continue
+		}
 		if !known[o.CustomerCode] {
 			rep.OrphansSkipped++
 			continue

@@ -28,8 +28,10 @@ comando próprio.
 - Financeiro (`tblCaixa`, `tblRecibo`, `Pagar`), estoque, compras, fornecedores, funcionários e o
   `relatorio` (75 mil linhas): não existem módulos para recebê-los.
 - Vendas de balcão e lançamentos financeiros: linhas de `aparelho` com `Aparelho` = VENDA (3.573), VALE
-  (169) ou HAVER (105). Não são serviço, **não viram OS**; aparecem contadas no relatório (decisão de
-  2026-12-08).
+  (169), HAVER (105) ou CREDITO (19). Não são serviço, **não viram OS**; aparecem contadas no relatório
+  (decisão de 2026-12-08).
+- OS sem `Aparelho` informado (cerca de 390): **ficam de fora por ora**, contadas no relatório, até o
+  cliente dizer como tratá-las (decisão provisória de 2026-12-08).
 - Orçamentos e itens das OS antigas (o Access guarda só `Valor Total`, preenchido em 429 OS).
 - Qualquer tela, endpoint ou mudança em `api/openapi.yaml`.
 - Suportar outros sistemas legados. O leitor é específico do `ControleData`; só a camada de gravação é

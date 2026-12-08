@@ -58,12 +58,12 @@ func TestTypeName(t *testing.T) {
 	if empty, err := LoadTypeMap(""); err != nil || len(empty) != 0 {
 		t.Fatalf("LoadTypeMap(\"\") = %v, %v", empty, err)
 	}
-	for _, kind := range []string{" venda ", "VALE", "haver"} {
+	for _, kind := range []string{" venda ", "VALE", "haver", "CREDITO", "crédito"} {
 		if !IsSale(kind) {
-			t.Fatalf("IsSale(%q) = false; VENDA, VALE and HAVER are not service", kind)
+			t.Fatalf("IsSale(%q) = false; VENDA, VALE, HAVER and CREDITO are not service", kind)
 		}
 	}
 	if IsSale("VENDAS DIVERSAS") || IsSale("VISITA") {
-		t.Fatal("IsSale must match only VENDA, VALE and HAVER")
+		t.Fatal("IsSale must match only VENDA, VALE, HAVER and CREDITO")
 	}
 }
