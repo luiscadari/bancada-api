@@ -56,10 +56,10 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 			t.Errorf("%s = %d, want %d", name, v[0], v[1])
 		}
 	}
-	if rep.MaxSequence != 1009 {
-		t.Errorf("MaxSequence = %d, want 1009", rep.MaxSequence)
+	if rep.MaxSequence != 1008 {
+		t.Errorf("MaxSequence = %d, want 1008 (renumbered orders are outside the legacy range)", rep.MaxSequence)
 	}
-	if len(rep.DuplicateNumbers) != 1 || rep.DuplicateNumbers[0] != (Renumbered{Original: 1003, Assigned: 1009}) {
+	if len(rep.DuplicateNumbers) != 1 || rep.DuplicateNumbers[0] != (Renumbered{Original: 1003, Assigned: RenumberBase + 1}) {
 		t.Errorf("DuplicateNumbers = %+v", rep.DuplicateNumbers)
 	}
 	wantStatus := map[string]int{
@@ -189,5 +189,65 @@ func TestReportWriteFiles(t *testing.T) {
 	var back Report
 	if err := json.Unmarshal(raw, &back); err != nil || back.OrdersRead != 13 {
 		t.Fatalf("report.json: %v %+v", err, back)
+	}
+}
+
+func buildWith(t *testing.T, now time.Time, mutate func([]LegacyOrder) []LegacyOrder) Result {
+	t.Helper()
+	customers, err := ReadCustomers("testdata/Clientes.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orders, err := ReadOrders("testdata/aparelho.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mutate != nil {
+		orders = mutate(orders)
+	}
+	return Build(customers, orders, Options{AccountID: testAccount, BranchID: uuid.New(), Now: now, OpenMonths: 12, TypeMap: map[string]string{}})
+}
+
+// A test run and the cutover run happen on different days: ids must not depend on Now.
+func TestBuildIDsDoNotDependOnRunDay(t *testing.T) {
+	a := buildWith(t, fixtureNow, nil)
+	b := buildWith(t, fixtureNow.AddDate(0, 0, 2), nil)
+	for i := range a.Orders {
+		if a.Orders[i].ID != b.Orders[i].ID || a.Orders[i].EquipmentID != b.Orders[i].EquipmentID || a.History[i].ID != b.History[i].ID {
+			t.Errorf("order %d changed ids when the run day changed", a.Orders[i].Sequence)
+		}
+	}
+}
+
+// A customer's id must not change when it gets its first (or an earlier) order.
+func TestBuildCustomerIDDoesNotDependOnOrders(t *testing.T) {
+	a := buildWith(t, fixtureNow, nil)
+	b := buildWith(t, fixtureNow, func(o []LegacyOrder) []LegacyOrder {
+		return append(o,
+			LegacyOrder{CustomerCode: "6", Conter: "1020", Kind: "IMPRESSORA", EntryDate: "11/28/26 00:00:00", Condition: "4"},
+			LegacyOrder{CustomerCode: "1", Conter: "1021", Kind: "IMPRESSORA", EntryDate: "01/01/99 00:00:00", ExitDate: "01/02/99 00:00:00", Condition: "5"})
+	})
+	for i := range a.Customers {
+		if a.Customers[i].ID != b.Customers[i].ID {
+			t.Errorf("customer %s changed id after new orders", a.Customers[i].Name)
+		}
+	}
+	for i := range a.Contacts {
+		if a.Contacts[i].ID != b.Contacts[i].ID {
+			t.Errorf("contact %s changed id after new orders", a.Contacts[i].Name)
+		}
+	}
+}
+
+// Renumbered orders must stay put when the legacy system keeps issuing higher numbers.
+func TestBuildRenumbersOutsideLegacyRange(t *testing.T) {
+	b := buildWith(t, fixtureNow, func(o []LegacyOrder) []LegacyOrder {
+		return append(o, LegacyOrder{CustomerCode: "1", Conter: "1009", Kind: "IMPRESSORA", EntryDate: "11/28/26 00:00:00", Condition: "4"})
+	})
+	if b.Report.MaxSequence != 1009 {
+		t.Fatalf("MaxSequence = %d, want 1009", b.Report.MaxSequence)
+	}
+	if got := b.Report.DuplicateNumbers[0].Assigned; got != RenumberBase+1 {
+		t.Fatalf("renumbered order moved to %d", got)
 	}
 }

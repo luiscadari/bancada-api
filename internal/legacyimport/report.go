@@ -34,6 +34,7 @@ type Report struct {
 	ByStatus         map[string]int `json:"by_status"`
 	MaxSequence      int64          `json:"max_sequence"`
 
+	StaleOrders    []int64        `json:"stale_orders,omitempty"`
 	Inserted       map[string]int `json:"inserted,omitempty"`
 	AlreadyPresent map[string]int `json:"already_present,omitempty"`
 }
@@ -89,6 +90,12 @@ func (r Report) Text() string {
 		}
 	}
 	section("Tipos de aparelho sem mapeamento (vão para \"Outros\")", r.UnmappedTypes)
+	if len(r.StaleOrders) > 0 {
+		line("\nOS já importadas que mudaram de status no Access (não foram atualizadas): %d", len(r.StaleOrders))
+		for _, n := range r.StaleOrders {
+			line("  %d", n)
+		}
+	}
 	section("Gravados", r.Inserted)
 	section("Já existiam", r.AlreadyPresent)
 	return b.String()

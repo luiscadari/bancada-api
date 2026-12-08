@@ -42,6 +42,9 @@ func Apply(ctx context.Context, db *gorm.DB, opt Options, ownerEmail string, r *
 		if err := checkNumberConflicts(tx, opt.BranchID, r); err != nil {
 			return err
 		}
+		if err := checkReservedBlocks(tx, opt.BranchID, r.Report.MaxSequence); err != nil {
+			return err
+		}
 		if err := resolveDocumentConflicts(tx, r); err != nil {
 			return err
 		}
@@ -70,9 +73,13 @@ func Apply(ctx context.Context, db *gorm.DB, opt Options, ownerEmail string, r *
 			r.Report.Inserted[s.table] = int(n)
 			r.Report.AlreadyPresent[s.table] = total - int(n)
 		}
-		if err := tx.Exec(`UPDATE branch_counters SET next_number = GREATEST(next_number, ?) WHERE branch_id = ?`,
-			r.Report.MaxSequence+1, opt.BranchID).Error; err != nil {
-			return err
+		res := tx.Exec(`UPDATE branch_counters SET next_number = GREATEST(next_number, ?) WHERE branch_id = ?`,
+			r.Report.MaxSequence+1, opt.BranchID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return fmt.Errorf("contador de OS da filial não encontrado: %s", opt.BranchID)
 		}
 		a := &actor.Actor{AccountID: opt.AccountID, UserID: ownerID, BranchID: &opt.BranchID}
 		return audit.Record(actor.With(ctx, a), "legacy_import", nil, "import", r.Report)
@@ -106,25 +113,36 @@ func findOwner(tx *gorm.DB, email string) (uuid.UUID, error) {
 }
 
 // checkNumberConflicts refuses the import when the branch has an order, other than
-// the imported ones, with an imported number: ON CONFLICT would skip it silently.
+// the imported ones, with an imported number: ON CONFLICT would skip it silently. It
+// also lists, in StaleOrders, imported orders already stored with another status:
+// they are not updated.
 func checkNumberConflicts(tx *gorm.DB, branchID uuid.UUID, r *Result) error {
-	var existing []struct {
+	type stored struct {
 		ID       uuid.UUID
 		Sequence int64
+		Status   string
 	}
-	if err := tx.Raw(`SELECT id, sequence FROM service_orders WHERE branch_id = ?`, branchID).Scan(&existing).Error; err != nil {
+	var existing []stored
+	if err := tx.Raw(`SELECT id, sequence, status FROM service_orders WHERE branch_id = ?`, branchID).Scan(&existing).Error; err != nil {
 		return err
 	}
-	bySeq := make(map[int64]uuid.UUID, len(existing))
+	bySeq := make(map[int64]stored, len(existing))
 	for _, e := range existing {
-		bySeq[e.Sequence] = e.ID
+		bySeq[e.Sequence] = e
 	}
 	var clash []int64
+	r.Report.StaleOrders = nil
 	for _, o := range r.Orders {
-		if id, ok := bySeq[o.Sequence]; ok && id != o.ID {
+		e, ok := bySeq[o.Sequence]
+		switch {
+		case !ok:
+		case e.ID != o.ID:
 			clash = append(clash, o.Sequence)
+		case e.Status != o.Status:
+			r.Report.StaleOrders = append(r.Report.StaleOrders, o.Sequence)
 		}
 	}
+	sort.Slice(r.Report.StaleOrders, func(i, j int) bool { return r.Report.StaleOrders[i] < r.Report.StaleOrders[j] })
 	if len(clash) == 0 {
 		return nil
 	}
@@ -134,6 +152,26 @@ func checkNumberConflicts(tx *gorm.DB, branchID uuid.UUID, r *Result) error {
 		nums[i] = fmt.Sprint(n)
 	}
 	return fmt.Errorf("a filial já tem OS com estes números: %s", strings.Join(nums, ", "))
+}
+
+// checkReservedBlocks refuses the import when a device holds a reserved block of
+// numbers that overlaps the imported ones: orders it opens offline would collide.
+func checkReservedBlocks(tx *gorm.DB, branchID uuid.UUID, maxSequence int64) error {
+	var blocks []struct{ RangeStart, RangeEnd int64 }
+	if err := tx.Raw(`SELECT range_start, range_end FROM number_blocks
+		WHERE branch_id = ? AND deleted_at IS NULL AND range_start <= ? ORDER BY range_start`,
+		branchID, maxSequence).Scan(&blocks).Error; err != nil {
+		return err
+	}
+	if len(blocks) == 0 {
+		return nil
+	}
+	ranges := make([]string, len(blocks))
+	for i, b := range blocks {
+		ranges[i] = fmt.Sprintf("%d–%d", b.RangeStart, b.RangeEnd)
+	}
+	return fmt.Errorf("a filial tem bloco de numeração reservado por dispositivo que coincide com números importados (%s): "+
+		"importe antes de conectar dispositivos à filial", strings.Join(ranges, ", "))
 }
 
 // resolveDocumentConflicts drops the document of imported customers whose CPF/CNPJ

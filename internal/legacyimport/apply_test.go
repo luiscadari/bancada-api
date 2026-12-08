@@ -90,7 +90,7 @@ func TestApplyImportsFixture(t *testing.T) {
 	for _, it := range hist.Items(t) {
 		numbers = append(numbers, it["number"].(string))
 	}
-	if strings.Join(numbers, ",") != "MAT-001009,MAT-001002,MAT-001001" {
+	if strings.Join(numbers, ",") != "MAT-900001,MAT-001002,MAT-001001" {
 		t.Fatalf("history order = %v (%s)", numbers, hist.Body)
 	}
 }
@@ -202,5 +202,50 @@ func TestApplyAuditsOnce(t *testing.T) {
 	}
 	if n := count(t, opt.AccountID, "audit_log", "entity = ?", "service_orders"); n != 0 {
 		t.Fatalf("per-row audit entries for service_orders = %d, want 0", n)
+	}
+}
+
+// Numbers a device reserved before the import would collide with imported ones.
+func TestApplyRefusesReservedNumberBlock(t *testing.T) {
+	tn := apptest.SignupWith(t, env, true)
+	deviceID := uuid.Must(uuid.NewV7()).String()
+	res := apptest.Client{Env: env}.Do(t, http.MethodPost, "/v1/auth/login", map[string]any{
+		"email": tn.Email, "password": tn.Password,
+		"device": map[string]any{"id": deviceID, "branch_id": tn.BranchID, "name": "Balcão 1", "platform": "windows"},
+	})
+	if res.Status != http.StatusOK {
+		t.Fatalf("device login: %d %s", res.Status, res.Body)
+	}
+	device := apptest.Client{Env: env, Token: res.JSON(t)["access_token"].(string)}
+	if block := device.Do(t, http.MethodPost, "/v1/devices/"+deviceID+"/number-blocks", nil); block.Status != http.StatusCreated {
+		t.Fatalf("reserve block: %d %s", block.Status, block.Body)
+	}
+	opt, r := fixtureFor(t, tn, nil)
+	err := Apply(context.Background(), env.App.AppDB, opt, tn.Email, &r)
+	if err == nil || !strings.Contains(err.Error(), "bloco") {
+		t.Fatalf("want a refusal naming the reserved block, got %v", err)
+	}
+	if n := count(t, opt.AccountID, "customers", "name = ?", "Maria Exemplo"); n != 0 {
+		t.Fatalf("refused import wrote %d customers", n)
+	}
+}
+
+// An order that changed in Access after the test run is not updated: the report must say so.
+func TestApplyReportsStaleOrders(t *testing.T) {
+	tn := apptest.SignupWith(t, env, true)
+	opt, _ := applyFixture(t, tn)
+	_, later := fixtureFor(t, tn, func(o []LegacyOrder) []LegacyOrder {
+		for i := range o {
+			if o[i].Conter == "1006" {
+				o[i].ExitDate = "11/30/26 00:00:00"
+			}
+		}
+		return o
+	})
+	if err := Apply(context.Background(), env.App.AppDB, opt, tn.Email, &later); err != nil {
+		t.Fatal(err)
+	}
+	if got := later.Report.StaleOrders; len(got) != 1 || got[0] != 1006 {
+		t.Fatalf("StaleOrders = %v, want [1006]", got)
 	}
 }

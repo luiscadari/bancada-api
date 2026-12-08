@@ -51,6 +51,13 @@ const (
 	customerFallback = 1997
 )
 
+// fallbackDate is the id time of records with no date of their own.
+var fallbackDate = time.Date(customerFallback, 1, 1, 0, 0, 0, 0, location)
+
+// RenumberBase is where renumbered orders go (RenumberBase+1, +2, …): far above any
+// number the legacy system will issue, so later runs never collide with them.
+const RenumberBase int64 = 900000
+
 // pendingOrder is a legacy order row on its way to becoming a service order.
 type pendingOrder struct {
 	row         LegacyOrder
@@ -67,7 +74,7 @@ type builder struct {
 	opt       Options
 	res       Result
 	customers map[string]uuid.UUID // customer key -> id
-	firstAt   map[string]time.Time // customer key -> time of its first order id
+	firstAt   map[string]time.Time // customer key -> created_at of its first order
 	documents map[string]bool
 	equipment map[string]uuid.UUID // equipment key -> id
 }
@@ -133,12 +140,11 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 		}
 		out = append(out, p)
 	}
-	for _, i := range renumber {
-		rep.MaxSequence++
+	for n, i := range renumber {
 		original, _ := strconv.ParseInt(out[i].row.Conter, 10, 64)
-		out[i].sequence = rep.MaxSequence
+		out[i].sequence = RenumberBase + int64(n+1)
 		out[i].renumbered = true
-		rep.DuplicateNumbers = append(rep.DuplicateNumbers, Renumbered{Original: original, Assigned: rep.MaxSequence})
+		rep.DuplicateNumbers = append(rep.DuplicateNumbers, Renumbered{Original: original, Assigned: out[i].sequence})
 	}
 	for i := range out {
 		p := &out[i]
@@ -157,9 +163,14 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 			idSeq, _ = strconv.ParseInt(p.row.Conter, 10, 64)
 			idSeq = max(idSeq, 0)
 		}
-		p.idTime = OrderTime(p.at, idSeq)
-		if first, ok := b.firstAt[p.customerKey]; !ok || p.idTime.Before(first) {
-			b.firstAt[p.customerKey] = p.idTime
+		// Ids must not depend on the run day: an undated order uses a fixed date.
+		idDay := p.at
+		if p.entry == nil && p.exit == nil {
+			idDay = fallbackDate
+		}
+		p.idTime = OrderTime(idDay, idSeq)
+		if first, ok := b.firstAt[p.customerKey]; !ok || p.at.Before(first) {
+			b.firstAt[p.customerKey] = p.at
 		}
 	}
 	return out
@@ -185,12 +196,15 @@ func (b *builder) addLegacyCustomer(c LegacyCustomer) {
 }
 
 func (b *builder) addCustomer(in customerInput) {
+	// The id time depends only on the legacy code, never on the orders: a customer
+	// that gets its first (or an earlier) order between runs keeps its id.
+	code, _ := strconv.ParseInt(strings.TrimPrefix(in.key, "code:"), 10, 64)
+	idTime := fallbackDate.Add(time.Duration(max(code, 0)) * time.Millisecond)
 	at, ok := b.firstAt[in.key]
 	if !ok {
-		code, _ := strconv.ParseInt(strings.TrimPrefix(in.key, "code:"), 10, 64)
-		at = time.Date(customerFallback, 1, 1, 0, 0, 0, 0, location).Add(time.Duration(code) * time.Millisecond)
+		at = idTime
 	}
-	id := DeterministicID(at, b.opt.AccountID, customersTable, in.key)
+	id := DeterministicID(idTime, b.opt.AccountID, customersTable, in.key)
 	b.customers[in.key] = id
 
 	typ, doc, docNote := b.document(in.document)
@@ -227,7 +241,7 @@ func (b *builder) addCustomer(in customerInput) {
 		name = in.name
 	}
 	ct := registry.Contact{CustomerID: id, Name: name, Phone: ptr(contactPhone), Email: ptr(email), IsPrimary: true}
-	ct.ID = DeterministicID(at, b.opt.AccountID, contactsTable, in.key)
+	ct.ID = DeterministicID(idTime, b.opt.AccountID, contactsTable, in.key)
 	ct.AccountID, ct.CreatedAt, ct.UpdatedAt = b.opt.AccountID, at, at
 	b.res.Contacts = append(b.res.Contacts, ct)
 }

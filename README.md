@@ -141,6 +141,12 @@ DATABASE_URL=... go run ./cmd/api import-legacy --dir legacy-import/cliente --ty
   (`received`, `ready` para PRONTO, `awaiting_pickup` para recusadas); as mais antigas, como `abandoned`.
 - Ids são UUIDv7 determinísticos (data original + hash da chave legada): rodar de novo não duplica.
 - Se a filial já tiver uma OS diferente com algum número importado, nada é gravado e o erro lista os números.
+  O mesmo vale se algum dispositivo já reservou um bloco de numeração que coincide: importe antes de conectar
+  os computadores do balcão à filial.
+- Números de OS repetidos no Access (ou inválidos) são renumerados a partir de 900001, fora do alcance do
+  sistema antigo; o relatório lista cada troca.
+- Uma segunda execução não altera OS já gravadas: as que mudaram de status no Access desde a primeira aparecem
+  no relatório. Faça a simulação e o teste numa conta separada e a importação definitiva na virada.
 - Cada execução grava uma entrada `legacy_import` na auditoria, com o relatório.
 - `.mdb`, CSV e relatórios têm dados pessoais: ficam em `legacy-import/`, ignorada pelo Git.
 
