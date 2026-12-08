@@ -170,7 +170,7 @@ func (s *Service) CreateCustomer(ctx context.Context, in CustomerCreate) (Custom
 			return CustomerView{}, err
 		}
 	}
-	doc, err := normalizeDocument(in.Type, in.Document)
+	doc, err := NormalizeDocument(in.Type, in.Document)
 	if err != nil {
 		return CustomerView{}, err
 	}
@@ -221,7 +221,7 @@ func (s *Service) UpdateCustomer(ctx context.Context, id uuid.UUID, in CustomerU
 		if in.Document != nil {
 			docIn = in.Document
 		}
-		doc, err := normalizeDocument(typ, docIn)
+		doc, err := NormalizeDocument(typ, docIn)
 		if err != nil {
 			return CustomerView{}, err
 		}
@@ -496,9 +496,9 @@ func onlyDigits(s string) string {
 	return b.String()
 }
 
-// normalizeDocument keeps the digits of a CPF (individual) or CNPJ (company) and checks
+// NormalizeDocument keeps the digits of a CPF (individual) or CNPJ (company) and checks
 // its verification digits. Empty means no document.
-func normalizeDocument(customerType string, doc *string) (*string, error) {
+func NormalizeDocument(customerType string, doc *string) (*string, error) {
 	if doc == nil {
 		return nil, nil
 	}
