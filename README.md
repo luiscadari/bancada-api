@@ -116,6 +116,34 @@ substituir ou cancelar, baixa na entrega) e `finance.Ledger` (valor pago e conta
 Com `NoPayments`, nenhuma OS aparece como paga: toda entrega com valor devido pede a autorização do dono até o
 módulo financeiro chegar.
 
+## Importação do sistema legado (ControleData / Access)
+
+Para clientes que vêm do sistema em Visual Basic com banco Access. Traz clientes, equipamentos e OS com o
+número (`CONTER`) e as datas originais; vendas de balcão (`Aparelho = VENDA`) e financeiro ficam de fora.
+Desenho em `docs/superpowers/specs/2026-12-04-legacy-access-import-design.md`.
+
+```sh
+# 1. Exportar o .mdb para CSV (Docker + mdbtools; o .mdb é montado somente leitura)
+scripts/legacy-export.sh ~/Downloads/ControleData.mdb legacy-import/cliente
+
+# 2. Simular: não abre o banco, só gera legacy-import/cliente/report/{report.txt,report.json}
+go run ./cmd/api import-legacy --dir legacy-import/cliente
+
+# 3. Montar o mapa de tipos a partir de "Tipos de aparelho sem mapeamento" do relatório
+#    (CSV "valor_legado,tipo", ex.: "NOT BOOK,Notebook") e simular de novo com --type-map
+
+# 4. Gravar (como bancada_app, numa transação; pode rodar de novo: só entra o que é novo)
+DATABASE_URL=... go run ./cmd/api import-legacy --dir legacy-import/cliente --type-map tipos.csv \
+  --apply --account <uuid> --branch <uuid> --owner-email dono@loja.com.br
+```
+
+- OS com data de saída entram como `delivered`. Sem saída, as de até `--open-months` (12) entram abertas
+  (`received`, `ready` para PRONTO, `awaiting_pickup` para recusadas); as mais antigas, como `abandoned`.
+- Ids são UUIDv7 determinísticos (data original + hash da chave legada): rodar de novo não duplica.
+- Se a filial já tiver uma OS diferente com algum número importado, nada é gravado e o erro lista os números.
+- Cada execução grava uma entrada `legacy_import` na auditoria, com o relatório.
+- `.mdb`, CSV e relatórios têm dados pessoais: ficam em `legacy-import/`, ignorada pelo Git.
+
 ## Fora desta entrega
 
 Sincronização offline (só as convenções estão prontas), anexos e fotos, estoque, financeiro e caixa, portal do

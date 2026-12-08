@@ -2,6 +2,7 @@
 //
 //	api serve              start the HTTP server (default)
 //	api migrate up|down|status
+//	api import-legacy --dir <csv> [--apply ...]   import the legacy Access system (see README)
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	_ "time/tzdata" // the distroless image has no zoneinfo; branches use IANA time zones
 
 	"github.com/luiscadari/bancada-api/internal/app"
+	"github.com/luiscadari/bancada-api/internal/legacyimport"
 	"github.com/luiscadari/bancada-api/internal/platform/config"
 	"github.com/luiscadari/bancada-api/internal/platform/database"
 )
@@ -57,8 +59,10 @@ func run(args []string) error {
 			}
 		}
 		return err
+	case "import-legacy":
+		return legacyimport.Run(context.Background(), cfg, args[1:], os.Stdout)
 	default:
-		return fmt.Errorf("unknown command %q (use serve or migrate)", cmd)
+		return fmt.Errorf("unknown command %q (use serve, migrate or import-legacy)", cmd)
 	}
 }
 
