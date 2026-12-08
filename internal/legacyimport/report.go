@@ -22,8 +22,7 @@ type Report struct {
 	CustomersRead      int `json:"customers_read"`
 	OrdersRead         int `json:"orders_read"`
 	SalesSkipped       int `json:"sales_skipped"`
-	OrphansRecreated   int `json:"orphans_recreated"`
-	OrphansPlaceholder int `json:"orphans_placeholder"`
+	OrphansSkipped     int `json:"orphans_skipped"`
 	InvalidDocuments   int `json:"invalid_documents"`
 	DuplicateDocuments int `json:"duplicate_documents"`
 	DocumentConflicts  int `json:"document_conflicts"`
@@ -60,9 +59,8 @@ func (r Report) Text() string {
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 	line("Clientes lidos: %d", r.CustomersRead)
 	line("OS lidas: %d", r.OrdersRead)
-	line("Vendas ignoradas: %d", r.SalesSkipped)
-	line("Clientes recriados a partir das OS (órfãos): %d", r.OrphansRecreated)
-	line("Cliente genérico para OS sem cliente: %d", r.OrphansPlaceholder)
+	line("Vendas ignoradas: %d (VENDA, VALE e HAVER)", r.SalesSkipped)
+	line("OS sem cliente no sistema anterior, ignoradas: %d", r.OrphansSkipped)
 	line("Documentos inválidos (guardados nas observações): %d", r.InvalidDocuments)
 	line("Documentos repetidos (guardados nas observações): %d", r.DuplicateDocuments)
 	line("Documentos já existentes na conta: %d", r.DocumentConflicts)

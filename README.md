@@ -119,7 +119,7 @@ módulo financeiro chegar.
 ## Importação do sistema legado (ControleData / Access)
 
 Para clientes que vêm do sistema em Visual Basic com banco Access. Traz clientes, equipamentos e OS com o
-número (`CONTER`) e as datas originais; vendas de balcão (`Aparelho = VENDA`) e financeiro ficam de fora.
+número (`CONTER`) e as datas originais; vendas e lançamentos (`Aparelho` = VENDA, VALE, HAVER), OS sem cliente no `Clientes` e o financeiro ficam de fora.
 Desenho em `docs/superpowers/specs/2026-12-04-legacy-access-import-design.md`.
 
 ```sh

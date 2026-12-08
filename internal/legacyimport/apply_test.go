@@ -90,7 +90,7 @@ func TestApplyImportsFixture(t *testing.T) {
 	for _, it := range hist.Items(t) {
 		numbers = append(numbers, it["number"].(string))
 	}
-	if strings.Join(numbers, ",") != "MAT-001013,MAT-001002,MAT-001001" {
+	if strings.Join(numbers, ",") != "MAT-001009,MAT-001002,MAT-001001" {
 		t.Fatalf("history order = %v (%s)", numbers, hist.Body)
 	}
 }
@@ -109,8 +109,8 @@ func TestApplyIsIdempotent(t *testing.T) {
 			t.Errorf("second run inserted %d rows into %s", n, table)
 		}
 	}
-	if after := count(t, opt.AccountID, "service_orders", ""); after != before || before != 12 {
-		t.Fatalf("orders before %d after %d, want 12", before, after)
+	if after := count(t, opt.AccountID, "service_orders", ""); after != before || before != 9 {
+		t.Fatalf("orders before %d after %d, want 9", before, after)
 	}
 }
 

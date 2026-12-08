@@ -40,7 +40,6 @@ type Result struct {
 }
 
 const (
-	placeholderName  = "Cliente não identificado (legado)"
 	importReason     = "importação do sistema anterior"
 	noDefect         = "Não informado"
 	emptyKindLabel   = "(vazio)"
@@ -49,7 +48,6 @@ const (
 	equipmentTable   = "equipment"
 	ordersTable      = "service_orders"
 	historyTable     = "order_status_history"
-	placeholderKey   = "placeholder"
 	customerFallback = 1997
 )
 
@@ -95,18 +93,14 @@ func Build(customers []LegacyCustomer, orders []LegacyOrder, opt Options) Result
 		b.addLegacyCustomer(c)
 	}
 	for _, p := range pending {
-		if _, done := b.customers[p.customerKey]; !done {
-			b.addOrphan(p)
-		}
-	}
-	for _, p := range pending {
 		b.addOrder(p)
 	}
 	return b.res
 }
 
-// pendingOrders drops sales, parses dates, settles numbers (duplicates and invalid
-// numbers go above the highest one) and picks each order's customer key.
+// pendingOrders drops sales and orders without a legacy customer, parses dates,
+// settles numbers (duplicates and invalid numbers go above the highest one) and picks
+// each order's customer key.
 func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []pendingOrder {
 	rep := &b.res.Report
 	occurrence := map[string]int{}
@@ -120,7 +114,11 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 			rep.SalesSkipped++
 			continue
 		}
-		p := pendingOrder{row: o, key: key}
+		if !known[o.CustomerCode] {
+			rep.OrphansSkipped++
+			continue
+		}
+		p := pendingOrder{row: o, key: key, customerKey: "code:" + o.CustomerCode}
 		p.entry, _ = ParseDate(o.EntryDate)
 		p.exit, _ = ParseDate(o.ExitDate)
 		if p.entry == nil {
@@ -132,14 +130,6 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 			rep.MaxSequence = max(rep.MaxSequence, n)
 		} else {
 			renumber = append(renumber, len(out))
-		}
-		switch {
-		case known[o.CustomerCode]:
-			p.customerKey = "code:" + o.CustomerCode
-		case o.ApName != "":
-			p.customerKey = "orphan:" + o.CustomerCode
-		default:
-			p.customerKey = placeholderKey
 		}
 		out = append(out, p)
 	}
@@ -175,7 +165,7 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 	return out
 }
 
-// customerInput is what the three kinds of customer (legacy, orphan, placeholder) share.
+// customerInput is a customer to add, from a Clientes row.
 type customerInput struct {
 	key, name, contactName, email, document string
 	phones                                  []string // in preference order for the contact
@@ -191,23 +181,6 @@ func (b *builder) addLegacyCustomer(c LegacyCustomer) {
 	b.addCustomer(customerInput{
 		key: "code:" + c.Code, name: c.Name, contactName: c.ContactName, email: c.Email, document: c.Document,
 		phones: []string{c.Mobile, c.Phone, c.HomePhone}, notes: notes,
-	})
-}
-
-func (b *builder) addOrphan(p pendingOrder) {
-	if p.customerKey == placeholderKey {
-		b.res.Report.OrphansPlaceholder++
-		b.addCustomer(customerInput{key: placeholderKey, name: placeholderName,
-			notes: []string{"Reúne as OS do sistema anterior sem cliente identificado."}})
-		return
-	}
-	b.res.Report.OrphansRecreated++
-	o := p.row
-	notes := []string{"Recriado a partir das OS do sistema anterior (código " + o.CustomerCode + ")"}
-	notes = appendLabeled(notes, "Endereço", o.ApAddress, "Cidade", o.ApCity)
-	b.addCustomer(customerInput{
-		key: p.customerKey, name: o.ApName, contactName: o.ApContact, document: o.ApDocument,
-		phones: []string{o.ApPhone}, notes: notes,
 	})
 }
 

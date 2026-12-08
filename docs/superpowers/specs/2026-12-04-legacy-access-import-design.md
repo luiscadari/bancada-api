@@ -27,8 +27,9 @@ comando próprio.
 
 - Financeiro (`tblCaixa`, `tblRecibo`, `Pagar`), estoque, compras, fornecedores, funcionários e o
   `relatorio` (75 mil linhas): não existem módulos para recebê-los.
-- Vendas de balcão: 3.573 linhas de `aparelho` têm `Aparelho = VENDA`. Não são serviço, **não viram OS**;
-  aparecem contadas no relatório.
+- Vendas de balcão e lançamentos financeiros: linhas de `aparelho` com `Aparelho` = VENDA (3.573), VALE
+  (169) ou HAVER (105). Não são serviço, **não viram OS**; aparecem contadas no relatório (decisão de
+  2026-12-08).
 - Orçamentos e itens das OS antigas (o Access guarda só `Valor Total`, preenchido em 429 OS).
 - Qualquer tela, endpoint ou mudança em `api/openapi.yaml`.
 - Suportar outros sistemas legados. O leitor é específico do `ControleData`; só a camada de gravação é
@@ -110,9 +111,10 @@ A conta e a filial já existem (criadas por `POST /v1/auth/signup`); o ator das 
   original, `Controle` e `Posição`, para nada ficar sem rastro.
 - `entry_checklist` fica vazio: o checklist é obrigatório só na abertura pela API (RN-05).
 - Técnicos: texto no relatório da OS. Não cria usuários.
-- **Clientes órfãos** (752 OS apontam para cliente inexistente): `aparelho` copia os dados do cliente nas
-  colunas `Ap_*`; com elas se recria o cliente. Sem nome nelas, a OS usa um único cliente "Cliente não
-  identificado (legado)".
+- **OS órfãs** (752 OS sem cliente no `Clientes`: código vazio ou `0`, sem dados em `Ap_*`): **não são
+  importadas** e aparecem contadas no relatório (decisão de 2026-12-08). Visitas, chamados e orçamentos
+  (VISITA, VISITA TÉCNICA, CHAMADO, ORÇAMENTO) entram como OS, com um tipo como "Visita técnica" no
+  `--type-map`.
 - Valores (`Valor Total`) não entram: sem financeiro, `open_balance_cents` fica 0. Os que existem aparecem
   no relatório.
 - Cada OS ganha uma linha em `order_status_history` (`to_status` = o status final, motivo
@@ -156,7 +158,7 @@ migração com RLS e colunas de sync para algo que roda uma vez por cliente.
   então não gera uma linha de auditoria por registro: **uma entrada de auditoria por execução**, com os
   totais.
 - O relatório (texto e JSON, na pasta `--report`, fora do Git) traz: lidos / gravados / já existentes /
-  pulados por motivo; vendas ignoradas; órfãos recriados; duplicados de número e de documento; documentos
+  pulados por motivo; vendas ignoradas; OS órfãs ignoradas; duplicados de número e de documento; documentos
   inválidos; valores de `Aparelho` sem mapeamento; OS sem data; contagem por status de destino.
 
 ### Testes

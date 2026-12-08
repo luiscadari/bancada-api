@@ -40,31 +40,30 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 		"CustomersRead":      {rep.CustomersRead, 6},
 		"OrdersRead":         {rep.OrdersRead, 13},
 		"SalesSkipped":       {rep.SalesSkipped, 1},
-		"OrphansRecreated":   {rep.OrphansRecreated, 1},
-		"OrphansPlaceholder": {rep.OrphansPlaceholder, 1},
+		"OrphansSkipped":     {rep.OrphansSkipped, 3},
 		"InvalidDocuments":   {rep.InvalidDocuments, 1},
 		"DuplicateDocuments": {rep.DuplicateDocuments, 1},
 		"MissingDates":       {rep.MissingDates, 1},
-		"WithValue":          {rep.WithValue, 1},
-		"customers":          {len(r.Customers), 8},
-		"contacts":           {len(r.Contacts), 6},
-		"equipment":          {len(r.Equipment), 11},
-		"orders":             {len(r.Orders), 12},
-		"history":            {len(r.History), 12},
+		"WithValue":          {rep.WithValue, 0},
+		"customers":          {len(r.Customers), 6},
+		"contacts":           {len(r.Contacts), 5},
+		"equipment":          {len(r.Equipment), 8},
+		"orders":             {len(r.Orders), 9},
+		"history":            {len(r.History), 9},
 	}
 	for name, v := range ints {
 		if v[0] != v[1] {
 			t.Errorf("%s = %d, want %d", name, v[0], v[1])
 		}
 	}
-	if rep.MaxSequence != 1013 {
-		t.Errorf("MaxSequence = %d, want 1013", rep.MaxSequence)
+	if rep.MaxSequence != 1009 {
+		t.Errorf("MaxSequence = %d, want 1009", rep.MaxSequence)
 	}
-	if len(rep.DuplicateNumbers) != 1 || rep.DuplicateNumbers[0] != (Renumbered{Original: 1003, Assigned: 1013}) {
+	if len(rep.DuplicateNumbers) != 1 || rep.DuplicateNumbers[0] != (Renumbered{Original: 1003, Assigned: 1009}) {
 		t.Errorf("DuplicateNumbers = %+v", rep.DuplicateNumbers)
 	}
 	wantStatus := map[string]int{
-		serviceorder.StatusDelivered: 7, serviceorder.StatusAwaitingPickup: 1, serviceorder.StatusReady: 1,
+		serviceorder.StatusDelivered: 4, serviceorder.StatusAwaitingPickup: 1, serviceorder.StatusReady: 1,
 		serviceorder.StatusReceived: 1, serviceorder.StatusAbandoned: 2,
 	}
 	for s, n := range wantStatus {
@@ -72,7 +71,7 @@ func TestBuildCountsMatchFixture(t *testing.T) {
 			t.Errorf("ByStatus[%s] = %d, want %d (all: %v)", s, rep.ByStatus[s], n, rep.ByStatus)
 		}
 	}
-	if rep.UnmappedTypes["IMPRESSORA"] != 4 || rep.UnmappedTypes["NOBREAK"] != 2 || rep.UnmappedTypes["(vazio)"] != 1 {
+	if rep.UnmappedTypes["IMPRESSORA"] != 4 || rep.UnmappedTypes["MONITOR"] != 2 || rep.UnmappedTypes["NOBREAK"] != 0 || rep.UnmappedTypes["(vazio)"] != 1 {
 		t.Errorf("UnmappedTypes = %v", rep.UnmappedTypes)
 	}
 	for _, o := range r.Orders {
@@ -101,7 +100,7 @@ func TestBuildCustomerNotes(t *testing.T) {
 	byName := map[string]int{}
 	for i, c := range r.Customers {
 		byName[c.Name] = i
-		if c.Notes == nil && !strings.Contains(c.Name, "não identificado") {
+		if c.Notes == nil {
 			t.Fatalf("customer %s has no notes", c.Name)
 		}
 	}
@@ -124,8 +123,8 @@ func TestBuildCustomerNotes(t *testing.T) {
 	if dup.Document != nil || !strings.Contains(*dup.Notes, "11144477735") {
 		t.Fatalf("duplicate document kept: %+v", dup)
 	}
-	if _, ok := byName["Cliente Órfão"]; !ok {
-		t.Fatal("orphan customer not recreated from Ap_* columns")
+	if _, ok := byName["Cliente Órfão"]; ok {
+		t.Fatal("orders without a legacy customer must be skipped, not recreated")
 	}
 }
 
@@ -163,8 +162,10 @@ func TestBuildOpenVsAbandoned(t *testing.T) {
 	if o := status[1008]; o.ReportedDefect != "Não informado" {
 		t.Errorf("empty defect = %q", o.ReportedDefect)
 	}
-	if status[1010].CustomerID != status[1011].CustomerID {
-		t.Error("orders of the same orphan code must share the recreated customer")
+	for _, seq := range []int64{1010, 1011, 1012} {
+		if _, ok := status[seq]; ok {
+			t.Errorf("orphan order %d was imported", seq)
+		}
 	}
 }
 
