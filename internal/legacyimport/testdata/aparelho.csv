@@ -1,0 +1,16 @@
+CódigoDoCliente,CONTER,Aparelho,Marca,Modelo,Nº de Série,Acessórios,Defeito Reclamado,Data de Entrada,Data de Saída,Data de Reb,Data de Pgt,Valor Total,Condição,codcli,Tecnico,Controle,Posição,TipoPGT,Anotacoes,Ap_NomeDaEmpresa,Ap_Endereço,Ap_Cidade,Ap_Telefone,Ap_CFFouCNPJ,Ap_NomeDoContato
+1,1001,IMPRESSORA,HP,1102,SN-A,,Não puxa papel,03/10/05 00:00:00,03/20/05 00:00:00,,,,5,,LUCIANO,,,,,,,,,,
+1,1002,impressora ,HP,1102,sn-a,cabo USB,,04/01/06 00:00:00,04/05/06 00:00:00,,,,ENTREGUE,,,,,,"Troca do rolete
+Limpeza geral e calibração",,,,,,
+2,1003,NOT BOOK,Dell,,,,Não liga,05/01/07 00:00:00,05/10/07 00:00:00,,,,RECUSADO,,EDSON,X1,B 2,,,,,,,,
+2,1004,COMPUTADOR,,,,,Lento,10/15/26 00:00:00,,,,,RECUASDO,,,,,,,,,,,,
+3,1005,MONITOR,,,,,Sem imagem,11/20/26 00:00:00,,,,,PRONTO,,,,,,,,,,,,
+3,1006,IMPRESSORA,,,,,Mancha,11/25/26 00:00:00,,,,,4,,,,,,,,,,,,
+4,1007,IMPRESSORA,,,,,Atolando,06/01/20 00:00:00,,,,,4,,,,,,,,,,,,
+4,1008,,,,,,,,,,,,,,,,,,,,,,,,
+5,1009,VENDA,,,,,,07/07/15 00:00:00,07/07/15 00:00:00,,,35,5,,,,,,,,,,,,
+99,1010,NOBREAK,,,,,Bateria,02/02/10 00:00:00,02/03/10 00:00:00,,,,5,,,,,,,Cliente Órfão,"Av. Brasil, 99",Campinas,(19) 3333-0099,,Pedro
+99,1011,NOBREAK,,,,,Não liga,03/03/10 00:00:00,03/04/10 00:00:00,,,150,5,,,,,,,Cliente Órfão,,,,,
+98,1012,MULTIFUNCIONAL,,,,,Erro E5,04/04/11 00:00:00,04/05/11 00:00:00,,,,S.C.D.C,,,,,,,,,,,,
+4,1015,IMPRESSORA,,,,,,,,,,,,,,,,,,,,,,,
+1,1003,MONITOR,,,,,Piscando,05/05/07 00:00:00,05/06/07 00:00:00,,,,5,,,,,,,,,,,,
