@@ -98,8 +98,8 @@ A conta e a filial já existem (criadas por `POST /v1/auth/signup`); o ator das 
 | Condição | Com data de saída | Sem data de saída |
 |---|---|---|
 | `5`, ENTREGUE, PAGO, ENTREGUE/PAGO, CORTESIA, RETORNO, RECEBER, A RECEBER, vazio | `delivered` (`delivered_at` = saída) | aberta, regra abaixo |
-| RECUSADO e variações com erro de digitação | `awaiting_pickup` | aberta |
-| S.C.D.C. (sem conserto) | `awaiting_pickup` | aberta |
+| RECUSADO e variações com erro de digitação | `delivered` (devolvido sem conserto; a recusa vai para `technical_report`) | aberta, `awaiting_pickup` |
+| S.C.D.C. (sem conserto) | `delivered` (idem) | aberta, `awaiting_pickup` |
 | PRONTO | `delivered` | aberta, `ready` |
 | qualquer outro | `delivered` | aberta, `received` |
 
