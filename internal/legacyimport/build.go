@@ -58,6 +58,7 @@ type pendingOrder struct {
 	row         LegacyOrder
 	key         string // Conter#occurrence
 	sequence    int64
+	renumbered  bool // the legacy number was taken or invalid
 	entry, exit *time.Time
 	at          time.Time // created_at: entry, else exit, else Now
 	idTime      time.Time
@@ -146,6 +147,7 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 		rep.MaxSequence++
 		original, _ := strconv.ParseInt(out[i].row.Conter, 10, 64)
 		out[i].sequence = rep.MaxSequence
+		out[i].renumbered = true
 		rep.DuplicateNumbers = append(rep.DuplicateNumbers, Renumbered{Original: original, Assigned: rep.MaxSequence})
 	}
 	for i := range out {
@@ -158,7 +160,14 @@ func (b *builder) pendingOrders(orders []LegacyOrder, known map[string]bool) []p
 		default:
 			p.at = b.opt.Now
 		}
-		p.idTime = OrderTime(p.at, p.sequence)
+		// A renumbered order's id must not depend on its assigned number, which moves
+		// when a later run brings higher legacy numbers: use the original one.
+		idSeq := p.sequence
+		if p.renumbered {
+			idSeq, _ = strconv.ParseInt(p.row.Conter, 10, 64)
+			idSeq = max(idSeq, 0)
+		}
+		p.idTime = OrderTime(p.at, idSeq)
 		if first, ok := b.firstAt[p.customerKey]; !ok || p.idTime.Before(first) {
 			b.firstAt[p.customerKey] = p.idTime
 		}
