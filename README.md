@@ -108,7 +108,7 @@ delivered, canceled: finais
 | `POST .../abandon` | só o dono, depois de `abandonment_days` desde que o equipamento ficou disponível (RN-16) |
 | `POST .../warranty-return` | nova OS ligada à original com rascunho de orçamento dos itens cobertos a custo zero (RN-19) |
 | `POST .../device-password/reveal` | mostra a senha e audita o acesso |
-| `GET /v1/service-orders?q=` | fila e busca por número, nome do cliente (sem acento), telefone ou série (RF-11, RF-17) |
+| `GET /v1/service-orders?q=` | fila e busca por número, nome do cliente (sem acento), telefone ou série (RF-11, RF-17); `received_from`/`received_to` limitam a data de entrada e `include_total=true` devolve `total` (uma contagem a mais: peça só na primeira página) |
 | `GET /v1/customers/{id}/history`, `GET /v1/equipment/{id}/history` | histórico de OS e garantias ativas (RF-35, RF-36) |
 
 **Estoque e financeiro ainda não existem.** As interfaces `inventory.Reserver` (reserva na aprovação, libera ao

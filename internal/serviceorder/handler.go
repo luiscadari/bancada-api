@@ -26,7 +26,8 @@ func (h *Handler) ListServiceOrders(ctx context.Context, req gen.ListServiceOrde
 		return nil, err
 	}
 	f := OrderFilter{Query: str(p.Q), TechnicianID: p.TechnicianId, CustomerID: p.CustomerId,
-		EquipmentID: p.EquipmentId, Unassigned: p.Unassigned != nil && *p.Unassigned}
+		EquipmentID: p.EquipmentId, Unassigned: p.Unassigned != nil && *p.Unassigned,
+		ReceivedFrom: p.ReceivedFrom, ReceivedTo: p.ReceivedTo}
 	if p.Status != nil {
 		for _, st := range *p.Status {
 			f.Statuses = append(f.Statuses, string(st))
@@ -36,7 +37,16 @@ func (h *Handler) ListServiceOrders(ctx context.Context, req gen.ListServiceOrde
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListServiceOrders200JSONResponse(orderList(orders, next)), nil
+	out := orderList(orders, next)
+	if p.IncludeTotal != nil && *p.IncludeTotal {
+		n, err := h.svc.CountOrders(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		total := int(n)
+		out.Total = &total
+	}
+	return gen.ListServiceOrders200JSONResponse(out), nil
 }
 
 func (h *Handler) OpenServiceOrder(ctx context.Context, req gen.OpenServiceOrderRequestObject) (gen.OpenServiceOrderResponseObject, error) {

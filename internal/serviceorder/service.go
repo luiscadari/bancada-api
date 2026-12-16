@@ -158,13 +158,38 @@ type OrderFilter struct {
 	Unassigned   bool
 	CustomerID   *uuid.UUID
 	EquipmentID  *uuid.UUID
+	// ReceivedFrom and ReceivedTo bound the entry date: [from, to).
+	ReceivedFrom *time.Time
+	ReceivedTo   *time.Time
 }
 
 // ListOrders is the branch queue and the search of RF-17: by number, customer name,
 // contact phone or equipment serial number.
 func (s *Service) ListOrders(ctx context.Context, f OrderFilter, page paging.Page) ([]Order, *string, error) {
-	branch := branchOf(mustActor(ctx))
-	db := orderQuery(ctx).Where("service_orders.branch_id = ?", branch)
+	db, err := filterOrders(orderQuery(ctx), mustActor(ctx), f)
+	if err != nil {
+		return nil, nil, err
+	}
+	return listPage(db, page)
+}
+
+// CountOrders counts what ListOrders would return across all pages, for the history
+// screen's "page N of M". It skips the per-row quote lookup of orderQuery.
+func (s *Service) CountOrders(ctx context.Context, f OrderFilter) (int64, error) {
+	db := database.Conn(ctx).Model(&Order{}).Joins("JOIN customers c ON c.id = service_orders.customer_id")
+	db, err := filterOrders(db, mustActor(ctx), f)
+	if err != nil {
+		return 0, err
+	}
+	var n int64
+	return n, db.Count(&n).Error
+}
+
+func filterOrders(db *gorm.DB, a *actor.Actor, f OrderFilter) (*gorm.DB, error) {
+	if f.ReceivedFrom != nil && f.ReceivedTo != nil && !f.ReceivedFrom.Before(*f.ReceivedTo) {
+		return nil, errInvalidPeriod
+	}
+	db = db.Where("service_orders.branch_id = ?", branchOf(a))
 	if len(f.Statuses) > 0 {
 		db = db.Where("service_orders.status IN ?", f.Statuses)
 	}
@@ -179,6 +204,12 @@ func (s *Service) ListOrders(ctx context.Context, f OrderFilter, page paging.Pag
 	}
 	if f.EquipmentID != nil {
 		db = db.Where("service_orders.equipment_id = ?", *f.EquipmentID)
+	}
+	if f.ReceivedFrom != nil {
+		db = db.Where("service_orders.created_at >= ?", *f.ReceivedFrom)
+	}
+	if f.ReceivedTo != nil {
+		db = db.Where("service_orders.created_at < ?", *f.ReceivedTo)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := paging.Like(q)
@@ -196,7 +227,7 @@ func (s *Service) ListOrders(ctx context.Context, f OrderFilter, page paging.Pag
 		}
 		db = db.Where("("+strings.Join(conds, " OR ")+")", args...)
 	}
-	return listPage(db, page)
+	return db, nil
 }
 
 func listPage(db *gorm.DB, page paging.Page) ([]Order, *string, error) {

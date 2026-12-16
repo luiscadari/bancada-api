@@ -206,6 +206,47 @@ func TestOpenOrder(t *testing.T) {
 	assert.Len(t, tn.Do(t, http.MethodGet, "/v1/service-orders?unassigned=true&limit=1", nil).Items(t), 1)
 }
 
+// The "all orders" screen pages the history: the total comes only on request and
+// follows every filter, including the entry period.
+func TestListTotalAndPeriod(t *testing.T) {
+	f := setup(t)
+	tn := f.tn
+	ids := make([]string, 3)
+	for i := range ids {
+		ids[i] = f.open(t, tn.Client, nil)["id"].(string)
+	}
+	system(t, `UPDATE service_orders SET created_at = '2020-03-10T12:00:00Z' WHERE id = $1`, ids[0])
+
+	list := func(query string) map[string]any {
+		t.Helper()
+		res := tn.Do(t, http.MethodGet, "/v1/service-orders?"+query, nil)
+		require.Equal(t, http.StatusOK, res.Status, string(res.Body))
+		return res.JSON(t)
+	}
+	_, hasTotal := list("")["total"]
+	assert.False(t, hasTotal, "total is only computed on request")
+
+	page := list("include_total=true&limit=2")
+	assert.EqualValues(t, 3, page["total"])
+	assert.Len(t, page["items"], 2)
+	require.NotNil(t, page["next_cursor"])
+	next := list("include_total=true&limit=2&cursor=" + url.QueryEscape(page["next_cursor"].(string)))
+	assert.EqualValues(t, 3, next["total"], "the total ignores the cursor")
+	assert.Len(t, next["items"], 1)
+
+	old := list("include_total=true&received_to=" + url.QueryEscape("2021-01-01T00:00:00Z"))
+	assert.EqualValues(t, 1, old["total"])
+	assert.Equal(t, ids[0], old["items"].([]any)[0].(map[string]any)["id"])
+	recent := list("include_total=true&received_from=" + url.QueryEscape("2021-01-01T00:00:00Z"))
+	assert.EqualValues(t, 2, recent["total"])
+	assert.EqualValues(t, 0, list("include_total=true&status=delivered")["total"])
+	assert.EqualValues(t, 0, list("include_total=true&q=nada-disso")["total"])
+
+	res := tn.Do(t, http.MethodGet, "/v1/service-orders?received_from=2022-01-01T00:00:00Z&received_to=2021-01-01T00:00:00Z", nil)
+	assert.Equal(t, http.StatusBadRequest, res.Status)
+	assert.Equal(t, "invalid_period", res.Code(t))
+}
+
 func TestOpenWithReservedNumber(t *testing.T) {
 	f := setup(t)
 	deviceID := newID()

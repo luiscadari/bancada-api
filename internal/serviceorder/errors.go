@@ -2,6 +2,7 @@ package serviceorder
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -29,6 +30,8 @@ var (
 		"Este contato não está autorizado a deixar equipamentos. Marque-o como solicitante no cadastro.")
 	errTechnicianNotInBranch = apperr.Rule("technician_not_in_branch",
 		"Este usuário não trabalha nesta filial ou está desativado.")
+	errInvalidPeriod = apperr.New(http.StatusBadRequest, "invalid_period",
+		"A data inicial do período precisa ser anterior à final.")
 	errNoPassword = apperr.NotFound("no_device_password", "Esta OS não tem senha do equipamento.")
 
 	errDraftExists = apperr.Conflict("quote_draft_exists",

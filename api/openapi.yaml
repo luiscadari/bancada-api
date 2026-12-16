@@ -1072,6 +1072,25 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: received_from
+          in: query
+          description: Only orders received (opened) at or after this instant.
+          schema:
+            type: string
+            format: date-time
+        - name: received_to
+          in: query
+          description: Only orders received (opened) before this instant (exclusive).
+          schema:
+            type: string
+            format: date-time
+        - name: include_total
+          in: query
+          description: |
+            Also count every order that matches the filters, ignoring the cursor. Costs one
+            extra query: ask for it on the first page, not on each page turn.
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -3219,6 +3238,9 @@ components:
         next_cursor:
           type: string
           nullable: true
+        total:
+          type: integer
+          description: Orders matching the filters; present only with `include_total=true`.
 
     EquipmentHistory:
       type: object
